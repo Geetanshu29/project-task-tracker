@@ -125,6 +125,19 @@ export default function ProjectsPage() {
     else await fetchProjects();
   }
 
+   async function unarchiveProject(id: string) {
+  const { error } = await supabase
+    .from("projects")
+    .update({ is_archived: false })
+    .eq("id", id);
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  await fetchProjects();
+}
   const filteredProjects = projects.filter((project) =>
     `${project.name} ${project.project_key} ${project.description || ""}`
       .toLowerCase()
@@ -211,13 +224,23 @@ export default function ProjectsPage() {
   <Pencil size={18} />
 </button>
 
-<button
-  onClick={() => archiveProject(project.id)}
-  title="Archive project"
-  className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
->
-  <Archive size={18} />
-</button>
+{project.is_archived ? (
+  <button
+    onClick={() => unarchiveProject(project.id)}
+    title="Unarchive project"
+    className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg"
+  >
+    <FolderKanban size={18} />
+  </button>
+) : (
+  <button
+    onClick={() => archiveProject(project.id)}
+    title="Archive project"
+    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+  >
+    <Archive size={18} />
+  </button>
+)}
                 </div>
 
                 <p className="text-xs font-semibold text-indigo-600 mt-5">
@@ -238,9 +261,13 @@ export default function ProjectsPage() {
                     {new Date(project.created_at).toLocaleDateString()}
                   </span>
 
-                  <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">
-                    Active
-                  </span>
+                  <span className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                        project.is_archived
+                            ? "text-slate-600 bg-slate-100"
+                            : "text-emerald-600 bg-emerald-50"
+                        }`}>
+                        {project.is_archived ? "Archived" : "Active"}
+                </span>
                 </div>
               </div>
             ))}

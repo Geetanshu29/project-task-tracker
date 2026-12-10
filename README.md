@@ -2,6 +2,9 @@
 
 A web-based project and task management application designed to help teams organize projects, manage tasks, track progress, collaborate, and monitor deadlines from one centralized dashboard.
 
+# Demo credentials
+Email: bhutianigeetanshu@gmail.com Password: Geet@200429
+
 ## Live Application
 
 **Live Demo:** https://project-task-tracker-five.vercel.app

@@ -3,16 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import {
-  ArrowLeft,
-  MessageSquare,
-  GitBranch,
-  Clock,
-  Send,
-  Loader2,
-  Plus,
-  CalendarDays,
-} from "lucide-react";
 
 type Task = {
   id: string;
@@ -22,486 +12,256 @@ type Task = {
   priority: string;
   due_date: string | null;
   project_id: string;
-};
-
-type Comment = {
-  id: string;
-  body: string;
-  user_id: string;
   created_at: string;
 };
 
-type Dependency = {
+type Project = {
   id: string;
-  title: string;
-  status: string;
+  name: string;
 };
 
-type History = {
-  id: string;
-  event_type: string;
-  field_name: string | null;
-  old_value: unknown;
-  new_value: unknown;
-  created_at: string;
-};
-
-export default function TaskDetailsPage() {
+export default function TasksPage() {
   const supabase = createClient();
 
-  const [taskId, setTaskId] = useState("");
-  const [task, setTask] = useState<Task | null>(null);
-  const [comments, setComments] = useState<Comment[]>([]);
-  const [dependencies, setDependencies] = useState<Dependency[]>([]);
-  const [history, setHistory] = useState<History[]>([]);
-  const [availableTasks, setAvailableTasks] = useState<Task[]>([]);
-  const [comment, setComment] = useState("");
-  const [dependencyId, setDependencyId] = useState("");
-  const [userId, setUserId] = useState("");
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const id = window.location.pathname.split("/").pop() || "";
-    setTaskId(id);
+    loadTasks();
   }, []);
 
-  useEffect(() => {
-    if (taskId) {
-      loadDetails();
-    }
-  }, [taskId]);
-
-  async function loadDetails() {
+  async function loadTasks() {
     setLoading(true);
     setError("");
 
-    const { data: auth } = await supabase.auth.getUser();
-    setUserId(auth.user?.id || "");
-
-    const { data: taskData, error: taskError } = await supabase
-      .from("tasks")
-      .select("*")
-      .eq("id", taskId)
-      .single();
-
-    if (taskError || !taskData) {
-      setError(taskError?.message || "Task not found.");
-      setLoading(false);
-      return;
-    }
-
-    setTask(taskData);
-
-    const [
-      commentResult,
-      dependencyResult,
-      historyResult,
-      availableResult,
-    ] = await Promise.all([
-      supabase
-        .from("comments")
-        .select("*")
-        .eq("task_id", taskId)
-        .order("created_at", { ascending: false }),
-
-      supabase
-        .from("task_dependencies")
-        .select("depends_on_task_id")
-        .eq("task_id", taskId),
-
-      supabase
-        .from("task_history")
-        .select("*")
-        .eq("task_id", taskId)
-        .order("created_at", { ascending: false }),
-
+    const [taskResult, projectResult] = await Promise.all([
       supabase
         .from("tasks")
-        .select("*")
-        .eq("project_id", taskData.project_id)
-        .neq("id", taskId),
+        .select(
+          "id,title,description,status,priority,due_date,project_id,created_at"
+        )
+        .order("created_at", { ascending: false }),
+
+      supabase.from("projects").select("id,name"),
     ]);
 
-    if (commentResult.error) {
-      setError(commentResult.error.message);
+    if (taskResult.error) {
+      setError(taskResult.error.message);
     } else {
-      setComments(commentResult.data || []);
+      setTasks(taskResult.data || []);
     }
 
-    if (historyResult.error) {
-      setError(historyResult.error.message);
+    if (projectResult.error) {
+      setError(projectResult.error.message);
     } else {
-      setHistory(historyResult.data || []);
+      setProjects(projectResult.data || []);
     }
-
-    const dependencyIds = (dependencyResult.data || []).map(
-      (item) => item.depends_on_task_id
-    );
-
-    if (dependencyIds.length > 0) {
-      const { data } = await supabase
-        .from("tasks")
-        .select("id,title,status")
-        .in("id", dependencyIds);
-
-      setDependencies(data || []);
-    } else {
-      setDependencies([]);
-    }
-
-    setAvailableTasks(
-      (availableResult.data || []).filter(
-        (item) => !dependencyIds.includes(item.id)
-      )
-    );
 
     setLoading(false);
   }
 
-  async function addComment(e: React.FormEvent) {
-    e.preventDefault();
-
-    if (!comment.trim() || !userId) return;
-
-    setSaving(true);
-
-    const { error } = await supabase.from("comments").insert({
-      task_id: taskId,
-      user_id: userId,
-      body: comment.trim(),
-    });
-
-    if (error) {
-      alert(error.message);
-    } else {
-      setComment("");
-      await loadDetails();
-    }
-
-    setSaving(false);
-  }
-
-  async function addDependency() {
-    if (!dependencyId || !task) return;
-
-    setSaving(true);
-
-    const { error } = await supabase.from("task_dependencies").insert({
-      task_id: taskId,
-      depends_on_task_id: dependencyId,
-      project_id: task.project_id,
-    });
-
-    if (error) {
-      alert(error.message);
-    } else {
-      setDependencyId("");
-      await loadDetails();
-    }
-
-    setSaving(false);
-  }
-
-  async function removeDependency(id: string) {
-    if (!confirm("Remove this dependency?")) return;
-
-    const { error } = await supabase
-      .from("task_dependencies")
-      .delete()
-      .eq("task_id", taskId)
-      .eq("depends_on_task_id", id);
-
-    if (error) {
-      alert(error.message);
-    } else {
-      await loadDetails();
-    }
-  }
-
-  async function updateStatus(newStatus: string) {
-    if (!task || !userId) return;
-
-    const oldStatus = task.status;
-    if (oldStatus === newStatus) return;
-
-    setSaving(true);
-
+  async function updateStatus(taskId: string, status: string) {
     const { error } = await supabase
       .from("tasks")
-      .update({ status: newStatus })
+      .update({ status })
       .eq("id", taskId);
 
     if (error) {
       alert(error.message);
-      setSaving(false);
       return;
     }
 
-    const { error: historyError } = await supabase
-      .from("task_history")
-      .insert({
-        task_id: taskId,
-        actor_id: userId,
-        event_type: "status_changed",
-        field_name: "status",
-        old_value: oldStatus,
-        new_value: newStatus,
-      });
-
-    if (historyError) {
-      console.error("History update failed:", historyError.message);
-    }
-
-    await loadDetails();
-    setSaving(false);
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="animate-spin text-indigo-600" size={32} />
-      </div>
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.id === taskId ? { ...task, status } : task
+      )
     );
   }
 
-  if (!task) {
-    return (
-      <div className="min-h-screen bg-slate-50 p-10">
-        <p className="text-red-600">
-          {error || "Task not found."}
-        </p>
+  const filteredTasks = tasks.filter((task) => {
+    const matchesSearch =
+      task.title.toLowerCase().includes(search.toLowerCase()) ||
+      (task.description || "").toLowerCase().includes(search.toLowerCase());
 
-        <Link
-          href="/tasks"
-          className="text-indigo-600 mt-4 inline-block"
-        >
-          Back to Tasks
-        </Link>
-      </div>
-    );
+    const matchesStatus =
+      statusFilter === "all" || task.status === statusFilter;
+
+    const matchesPriority =
+      priorityFilter === "all" || task.priority === priorityFilter;
+
+    return matchesSearch && matchesStatus && matchesPriority;
+  });
+
+  function projectName(projectId: string) {
+    return projects.find((project) => project.id === projectId)?.name || "—";
   }
 
   return (
     <main className="min-h-screen bg-slate-50 p-6 md:p-10">
-      <div className="max-w-5xl mx-auto">
+      <div className="max-w-7xl mx-auto">
 
-        <Link
-          href="/tasks"
-          className="inline-flex items-center gap-2 text-slate-500 hover:text-indigo-600 mb-7"
-        >
-          <ArrowLeft size={18} />
-          Back to Tasks
-        </Link>
+        <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-slate-900">My Tasks</h1>
+            <p className="text-slate-500 mt-2">
+              View, search and manage your workspace tasks.
+            </p>
+          </div>
 
-        <div className="bg-white border rounded-2xl p-6 md:p-8 mb-6">
-          <div className="flex flex-col md:flex-row justify-between gap-5">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-                Task Details
-              </span>
+          <Link
+            href="/"
+            className="bg-indigo-600 text-white px-5 py-3 rounded-xl hover:bg-indigo-700"
+          >
+            Back to Dashboard
+          </Link>
+        </div>
 
-              <h1 className="text-3xl font-bold text-slate-900 mt-2">
-                {task.title}
-              </h1>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div className="bg-white border rounded-xl p-5">
+            <p className="text-slate-500 text-sm">Total Tasks</p>
+            <p className="text-3xl font-bold mt-2">{tasks.length}</p>
+          </div>
 
-              <p className="text-slate-500 mt-3">
-                {task.description || "No description provided."}
-              </p>
-            </div>
+          <div className="bg-white border rounded-xl p-5">
+            <p className="text-slate-500 text-sm">Completed</p>
+            <p className="text-3xl font-bold text-green-600 mt-2">
+              {tasks.filter((task) => task.status === "done").length}
+            </p>
+          </div>
 
-            <div className="flex flex-col gap-3">
-              <span className="text-sm text-slate-500">
-                Priority: <strong>{task.priority}</strong>
-              </span>
-
-              <select
-                value={task.status}
-                onChange={(e) => updateStatus(e.target.value)}
-                disabled={saving}
-                className="border rounded-lg px-3 py-2"
-              >
-                <option value="backlog">Backlog</option>
-                <option value="in_progress">In Progress</option>
-                <option value="in_review">In Review</option>
-                <option value="done">Done</option>
-                <option value="blocked">Blocked</option>
-              </select>
-
-              {task.due_date && (
-                <span className="text-sm text-slate-500 flex gap-2 items-center">
-                  <CalendarDays size={16} />
-                  Due: {task.due_date}
-                </span>
-              )}
-            </div>
+          <div className="bg-white border rounded-xl p-5">
+            <p className="text-slate-500 text-sm">In Progress</p>
+            <p className="text-3xl font-bold text-indigo-600 mt-2">
+              {tasks.filter((task) => task.status === "in_progress").length}
+            </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white border rounded-xl p-5 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
 
-          {/* COMMENTS */}
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search tasks..."
+              className="border rounded-lg px-4 py-3 w-full"
+            />
 
-          <section className="bg-white border rounded-2xl p-6">
-            <h2 className="font-bold text-lg flex items-center gap-2 mb-5">
-              <MessageSquare size={19} />
-              Comments ({comments.length})
-            </h2>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="border rounded-lg px-4 py-3"
+            >
+              <option value="all">All Statuses</option>
+              <option value="backlog">Backlog</option>
+              <option value="in_progress">In Progress</option>
+              <option value="in_review">In Review</option>
+              <option value="done">Done</option>
+              <option value="blocked">Blocked</option>
+            </select>
 
-            <form onSubmit={addComment} className="mb-6">
-              <textarea
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Write a comment..."
-                rows={3}
-                className="w-full border rounded-xl p-3 resize-none"
-                required
-              />
+            <select
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value)}
+              className="border rounded-lg px-4 py-3"
+            >
+              <option value="all">All Priorities</option>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="urgent">Urgent</option>
+            </select>
 
-              <button
-                disabled={saving || !comment.trim()}
-                className="mt-3 bg-indigo-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 disabled:opacity-50"
-              >
-                <Send size={16} />
-                Add Comment
-              </button>
-            </form>
-
-            <div className="space-y-4">
-              {comments.length === 0 && (
-                <p className="text-sm text-slate-400">
-                  No comments yet.
-                </p>
-              )}
-
-              {comments.map((item) => (
-                <div key={item.id} className="border-t pt-4">
-                  <p className="text-sm text-slate-700">
-                    {item.body}
-                  </p>
-
-                  <p className="text-xs text-slate-400 mt-2">
-                    {new Date(item.created_at).toLocaleString()}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* DEPENDENCIES */}
-
-          <section className="bg-white border rounded-2xl p-6">
-            <h2 className="font-bold text-lg flex items-center gap-2 mb-5">
-              <GitBranch size={19} />
-              Dependencies ({dependencies.length})
-            </h2>
-
-            <div className="flex gap-2 mb-5">
-              <select
-                value={dependencyId}
-                onChange={(e) => setDependencyId(e.target.value)}
-                className="flex-1 border rounded-lg px-3 py-2 min-w-0"
-              >
-                <option value="">Select a task</option>
-
-                {availableTasks.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                onClick={addDependency}
-                disabled={!dependencyId || saving}
-                className="bg-indigo-600 text-white px-3 rounded-lg disabled:opacity-50"
-              >
-                <Plus size={18} />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {dependencies.length === 0 && (
-                <p className="text-sm text-slate-400">
-                  No dependencies added.
-                </p>
-              )}
-
-              {dependencies.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex justify-between items-center border rounded-xl p-3 gap-3"
-                >
-                  <div>
-                    <p className="font-medium text-sm">
-                      {item.title}
-                    </p>
-
-                    <p className="text-xs text-slate-500 mt-1">
-                      {item.status.replace("_", " ")}
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={() => removeDependency(item.id)}
-                    className="text-red-500 text-xs font-semibold"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-          </section>
+          </div>
         </div>
 
-        {/* ACTIVITY HISTORY */}
-
-        <section className="bg-white border rounded-2xl p-6 mt-6">
-          <h2 className="font-bold text-lg flex items-center gap-2 mb-5">
-            <Clock size={19} />
-            Activity History
-          </h2>
-
-          {history.length === 0 ? (
-            <p className="text-sm text-slate-400">
-              No activity recorded yet.
+        <div className="bg-white border rounded-xl overflow-hidden">
+          {loading ? (
+            <p className="p-8 text-center text-slate-500">
+              Loading tasks...
+            </p>
+          ) : error ? (
+            <p className="p-8 text-center text-red-600">{error}</p>
+          ) : filteredTasks.length === 0 ? (
+            <p className="p-8 text-center text-slate-500">
+              No tasks found.
             </p>
           ) : (
-            <div className="space-y-4">
-              {history.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex gap-4 border-b pb-4"
-                >
-                  <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                    <Clock size={16} />
-                  </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 text-slate-500 text-sm">
+                  <tr>
+                    <th className="p-4">Task</th>
+                    <th className="p-4">Project</th>
+                    <th className="p-4">Priority</th>
+                    <th className="p-4">Status</th>
+                    <th className="p-4">Due Date</th>
+                    <th className="p-4">Details</th>
+                  </tr>
+                </thead>
 
-                  <div>
-                    <p className="font-medium text-sm text-slate-800">
-                      {item.event_type.replaceAll("_", " ")}
-                    </p>
+                <tbody>
+                  {filteredTasks.map((task) => (
+                    <tr key={task.id} className="border-t hover:bg-slate-50">
+                      <td className="p-4">
+                        <p className="font-semibold text-slate-800">
+                          {task.title}
+                        </p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          {task.description || "No description"}
+                        </p>
+                      </td>
 
-                    {item.field_name && (
-                      <p className="text-sm text-slate-500 mt-1">
-                        {item.field_name}:{" "}
-                        {String(item.old_value ?? "—")} →{" "}
-                        {String(item.new_value ?? "—")}
-                      </p>
-                    )}
+                      <td className="p-4 text-sm">
+                        {projectName(task.project_id)}
+                      </td>
 
-                    <p className="text-xs text-slate-400 mt-1">
-                      {new Date(item.created_at).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              ))}
+                      <td className="p-4 capitalize text-sm">
+                        {task.priority}
+                      </td>
+
+                      <td className="p-4">
+                        <select
+                          value={task.status}
+                          onChange={(e) =>
+                            updateStatus(task.id, e.target.value)
+                          }
+                          className="border rounded-lg px-2 py-2 text-sm"
+                        >
+                          <option value="backlog">Backlog</option>
+                          <option value="in_progress">In Progress</option>
+                          <option value="in_review">In Review</option>
+                          <option value="done">Done</option>
+                          <option value="blocked">Blocked</option>
+                        </select>
+                      </td>
+
+                      <td className="p-4 text-sm">
+                        {task.due_date || "—"}
+                      </td>
+
+                      <td className="p-4">
+                        <Link
+                          href={`/tasks/${task.id}`}
+                          className="text-indigo-600 font-semibold hover:underline"
+                        >
+                          View Details
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
-        </section>
+        </div>
 
       </div>
     </main>
-  )
+  );
 }

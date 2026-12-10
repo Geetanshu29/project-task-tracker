@@ -5,6 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
+import {
   LayoutDashboard,
   FolderKanban,
   CheckSquare,
@@ -40,12 +49,24 @@ type Task = {
   created_at: string;
 };
 
+type Assignment = {
+  task_id: string;
+  user_id: string;
+};
+
+type Member = {
+  id: string;
+  full_name: string;
+};
+
 export default function Home() {
   const router = useRouter();
   const supabase = createClient();
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+const [members, setMembers] = useState<Member[]>([]);
   const [userName, setUserName] = useState("Admin");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -74,22 +95,41 @@ export default function Home() {
       "Admin"
     );
 
-    const [taskResult, projectResult] = await Promise.all([
-      supabase
-        .from("tasks")
-        .select("id,title,project_id,status,priority,due_date,created_at")
-        .order("created_at", { ascending: false }),
+const [
+  taskResult,
+  projectResult,
+  assignmentResult,
+  memberResult,
+] = await Promise.all([
+  supabase
+    .from("tasks")
+    .select("id,title,project_id,status,priority,due_date,created_at")
+    .order("created_at", { ascending: false }),
 
-      supabase
-        .from("projects")
-        .select("id,name,is_archived"),
-    ]);
+  supabase
+    .from("projects")
+    .select("id,name,is_archived"),
+
+  supabase
+    .from("task_assignees")
+    .select("task_id,user_id"),
+
+  supabase
+    .from("profiles")
+    .select("id,full_name"),
+]);
 
     if (taskResult.error) setError(taskResult.error.message);
     else setTasks(taskResult.data || []);
 
     if (projectResult.error) setError(projectResult.error.message);
     else setProjects(projectResult.data || []);
+    
+    if (assignmentResult.error) setError(assignmentResult.error.message);
+    else setAssignments(assignmentResult.data || []);
+
+    if (memberResult.error) setError(memberResult.error.message);
+    else setMembers(memberResult.data || []);
 
     setLoading(false);
   }
@@ -143,6 +183,32 @@ export default function Home() {
   const completionRate = tasks.length
     ? Math.round((completed / tasks.length) * 100)
     : 0;
+
+  const assigneeBreakdown = members.map((member) => ({
+  name: member.full_name || "Unnamed",
+  tasks: assignments.filter(
+    (assignment) => assignment.user_id === member.id
+  ).length,
+}));
+
+const weeklyActivity = Array.from({ length: 8 }, (_, index) => {
+  const start = today
+  ? new Date(`${today}T00:00:00`)
+  : new Date("2000-01-01T00:00:00");
+  start.setDate(start.getDate() - (7 * (7 - index) + start.getDay()));
+  start.setHours(0, 0, 0, 0);
+
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
+
+  return {
+    week: `Week ${index + 1}`,
+    tasks: tasks.filter((task) => {
+      const date = new Date(task.created_at);
+      return date >= start && date < end;
+    }).length,
+  };
+});
 
   const navigation = [
     { label: "Dashboard", href: "/", icon: LayoutDashboard },
@@ -478,6 +544,45 @@ export default function Home() {
                 </div>
 
               </div>
+              {/* ASSIGNEE & WEEKLY ACTIVITY */}
+
+<div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
+
+  {/* ASSIGNEE BREAKDOWN */}
+  <div className="bg-white rounded-2xl border p-6 shadow-sm">
+    <h3 className="font-bold text-lg mb-5">
+      Tasks by Assignee
+    </h3>
+
+    <ResponsiveContainer width="100%" height={280}>
+      <BarChart data={assigneeBreakdown}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis dataKey="name" />
+        <YAxis allowDecimals={false} />
+        <Tooltip />
+        <Bar dataKey="tasks" fill="#4f46e5" />
+      </BarChart>
+    </ResponsiveContainer>
+  </div>
+
+  {/* WEEKLY ACTIVITY */}
+  <div className="bg-white rounded-2xl border p-6 shadow-sm">
+    <h3 className="font-bold text-lg mb-5">
+      Task Activity – Last 8 Weeks
+    </h3>
+
+    <ResponsiveContainer width="100%" height={280}>
+      <BarChart data={weeklyActivity}>
+        <CartesianGrid strokeDasharray="3 3" />
+        <XAxis dataKey="week" />
+        <YAxis allowDecimals={false} />
+        <Tooltip />
+        <Bar dataKey="tasks" fill="#0d9488" />
+      </BarChart>
+    </ResponsiveContainer>
+  </div>
+
+</div>
 
               {/* RECENT TASKS */}
 

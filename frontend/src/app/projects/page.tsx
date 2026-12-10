@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   Plus, Search, FolderKanban, Archive, X,
-  CalendarDays, Loader2
+  CalendarDays, Loader2,
+  Pencil
 } from "lucide-react";
 
 type Project = {
@@ -24,6 +25,7 @@ export default function ProjectsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
@@ -81,6 +83,34 @@ export default function ProjectsPage() {
 
     setSaving(false);
   }
+  async function editProject(e: React.FormEvent) {
+  e.preventDefault();
+
+  if (!editingProject) return;
+
+  setSaving(true);
+  setError("");
+
+  const { error } = await supabase
+    .from("projects")
+    .update({
+      name: name.trim(),
+      description: description.trim(),
+    })
+    .eq("id", editingProject.id);
+
+  if (error) {
+    setError(error.message);
+  } else {
+    setShowModal(false);
+    setEditingProject(null);
+    setName("");
+    setDescription("");
+    await fetchProjects();
+  }
+
+  setSaving(false);
+}
 
   async function archiveProject(id: string) {
     const confirmed = window.confirm("Archive this project?");
@@ -167,13 +197,27 @@ export default function ProjectsPage() {
                     <FolderKanban size={23} />
                   </div>
 
-                  <button
-                    onClick={() => archiveProject(project.id)}
-                    title="Archive project"
-                    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
-                  >
-                    <Archive size={18} />
-                  </button>
+                 <button
+  onClick={() => {
+    setEditingProject(project);
+    setName(project.name);
+    setDescription(project.description || "");
+    setError("");
+    setShowModal(true);
+  }}
+  title="Edit project"
+  className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
+>
+  <Pencil size={18} />
+</button>
+
+<button
+  onClick={() => archiveProject(project.id)}
+  title="Archive project"
+  className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"
+>
+  <Archive size={18} />
+</button>
                 </div>
 
                 <p className="text-xs font-semibold text-indigo-600 mt-5">
@@ -209,13 +253,14 @@ export default function ProjectsPage() {
           <div className="bg-white rounded-2xl p-7 w-full max-w-lg shadow-xl">
 
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-xl font-bold">Create New Project</h2>
+              <h2 className="text-xl font-bold">{editingProject ? "Edit Project" : "Create New Project"}</h2>
               <button onClick={() => setShowModal(false)}>
                 <X size={21} />
               </button>
             </div>
+            
 
-            <form onSubmit={createProject} className="space-y-5">
+            <form onSubmit={editingProject ? editProject : createProject} className="space-y-5">
               <div>
                 <label className="block text-sm font-semibold mb-2">
                   Project Name
@@ -252,7 +297,9 @@ export default function ProjectsPage() {
                 type="submit"
                 className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-xl font-semibold disabled:opacity-60"
               >
-                {saving ? "Creating..." : "Create Project"}
+                {saving
+                      ? editingProject ? "Saving..." : "Creating..."
+                     : editingProject ? "Save Changes" : "Create Project"}
               </button>
             </form>
           </div>

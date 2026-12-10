@@ -1,187 +1,215 @@
-# Assignment 01 — Project & Task Tracking
+# TaskFlow — Project & Task Tracking Management System
 
-## The scenario
+A web-based project and task management application designed to help teams organize projects, manage tasks, track progress, collaborate, and monitor deadlines from one centralized dashboard.
 
-Picture a services company running work for a dozen or so client projects at any given time — some
-short engagements, some long retainers, each with its own priorities and its own deadlines. The same
-people often work more than one of these projects in a given week, moving between them as things get
-busy or quiet. Right now none of that coordination lives in one place: task lists sit in
-spreadsheets that only one person remembers to update, status gets typed into chat threads and then
-scrolls out of view, and due dates mostly exist in people's heads.
+## Live Application
 
-The result is predictable. A manager finds out a deadline was missed when the client brings it up,
-not before. Nobody can answer 'what is overdue' across the whole portfolio with any confidence, or
-say which of their people is quietly buried under four projects while another has nothing this week.
-When someone asks why a task stalled, the honest answer is usually to go ask around, and by the time
-an answer comes back the moment to do anything about it has often passed.
+**Live Demo:** https://project-task-tracker-five.vercel.app
 
-They want one internal tool to replace all of it: somewhere managers set up projects, decide who is
-on each one, and see the whole portfolio at a glance, and somewhere staff go to see what is theirs
-and move it forward. Anyone should be able to get a straight answer to 'what is overdue' or 'who is
-overloaded' without asking around to find out. That is what you are building.
+**GitHub Repository:** https://github.com/Geetanshu29/project-task-tracker
 
-## What it must do
+## Overview
 
-Everything below is required. Several of the ten spell out exact rules — what happens on an illegal
-move, what a bulk action must report back, when a dismissed alert is allowed to reappear — and those
-specifics are the actual ask, not just the bold headline in front of them.
+TaskFlow provides a centralized workspace where teams can manage multiple projects, assign tasks, monitor task statuses, track deadlines, and maintain visibility into ongoing work.
 
-1. **Accounts and roles.** People sign in with an email and password, and there are at least two
-roles — a manager role and a regular member role. Managers can create and archive projects, change
-who is on a project, and delete tasks. Members can do neither, and only see projects they belong to.
-The difference must be enforced on the server, not just hidden in the interface.
+The application uses Supabase for authentication and database management, with a Next.js frontend deployed on Vercel.
 
-2. **Projects.** Managers create projects with a short key, a name, a description and an owner, and
-can edit them later. Projects can be archived and restored. Archiving hides a project from the
-default views without destroying its data or its tasks.
+## Features
 
-3. **Tasks inside projects.** Every task belongs to exactly one project and carries a title, a
-description, a priority, an optional due date, and any number of other tasks in the same project
-that block it. Tasks can be created, edited, and deleted. Opening a project shows its tasks.
+### 1. Authentication
+- Email and password authentication.
+- Supabase Auth integration.
+- Protected application routes.
 
-4. **A task lifecycle with rules.** A task moves through *Backlog → In Progress → In Review → Done*,
-and can be marked *Blocked* from either In Progress or In Review. Unblocking returns it to the state
-it was blocked from. A finished task can be reopened. A task with an unfinished blocking task cannot
-move to Done — the server rejects the attempt. Any other jump — Backlog straight to Done, for
-instance — must be rejected by the server with a message explaining why, and the interface should
-only offer the moves that are currently legal.
+### 2. Project Management
+- Create and view projects.
+- Edit project information.
+- Archive and restore projects.
+- Organize tasks by project.
 
-5. **Assignment.** A task can have any number of people assigned to it, and a person can hold many
-tasks. Only members of a task's project may be assigned to it, and removing someone from a project
-unassigns them from that project's tasks. Every user can see one list of everything assigned to them
-across all projects.
+### 3. Task Management
+- Create, edit, and delete tasks.
+- Set task priorities.
+- Assign tasks to users.
+- Set due dates.
+- Filter and search tasks.
+- Update task statuses.
 
-6. **Finding things.** One list shows tasks across every project the viewer can see, with a text
-search over titles and descriptions, filters for project, status, assignee, priority and overdue,
-sorting by due date, priority or last update, and pagination showing the total number of matches.
-All of this must be done by the server — do not load every task into the browser and filter there.
+### 4. Kanban Board
+- View tasks according to their status.
+- Update task status through board controls.
 
-7. **Acting on many tasks at once.** Select several tasks from the list and apply one change to all
-of them: a status move, an assignee change, or a new due date. Because some of those changes will be
-illegal for some tasks, the result must report per task what succeeded and what was rejected and why
-— not just fail the whole batch. Separately, export the currently filtered list as a CSV file.
+### 5. Task Details & Collaboration
+- View individual task details.
+- Add comments.
+- Manage task dependencies.
+- View available task activity history.
 
-8. **A dashboard.** A landing view shows headline numbers — open tasks, overdue tasks, due this
-week, completed this week. It also breaks tasks down by status and by assignee, and charts
-completions over the last eight weeks.
+### 6. Dashboard & Reports
+- View project and task summaries.
+- Monitor completed and ongoing tasks.
+- View overdue tasks.
+- Review team task assignments and activity.
 
-9. **History you cannot rewrite.** Every task has a timeline showing when it was created, every
-field change with the old and new value and who made it, every assignment and unassignment, and any
-comments people have left. Comments are part of this timeline. Nothing in the timeline can be edited
-or deleted after the fact, including by managers.
+### 7. Alerts
+- Dedicated overdue-task alerts page.
+- Alert dismissal functionality.
 
-10. **Overdue alerts.** Tasks that are past their due date and not finished appear in an alerts
-area, with a count badge visible in the navigation. A person can dismiss an alert for a task they
-are assigned to. If that task's due date later changes, the alert comes back.
+*Note: Some advanced assignment requirements, including complete server-side filtering and pagination, bulk operations, CSV export, strict lifecycle enforcement, and complete audit-history coverage, remain under development or require further verification.*
 
-## Stretch ideas (optional)
+## Technology Stack
 
-None of these are required, and none substitute for a goal above. If you finish all ten with time
-left over, pick whichever of these sounds most useful and build it:
+| Category | Technology |
+|---|---|
+| Frontend | Next.js 16 |
+| Programming Language | TypeScript |
+| UI | React, Tailwind CSS, shadcn/ui |
+| Icons | Lucide React |
+| Charts | Recharts |
+| Authentication | Supabase Auth |
+| Database | Supabase PostgreSQL |
+| Database Security | Row Level Security (RLS) |
+| Supabase Integration | Supabase JS, Supabase SSR |
+| Form Validation | React Hook Form, Zod |
+| Deployment | Vercel |
+| Version Control | Git & GitHub |
 
-- A drag-and-drop board view.
-- Cycle detection across chains of task dependencies, beyond a single blocking relationship.
-- Time tracking.
-- Saved filter views.
-- @-mentions in comments.
-- An email digest of overdue work.
-- Per-project custom fields.
-- An activity feed across all projects.
-- Keyboard-driven navigation.
+## Database Structure
 
+The application uses nine main database tables:
 
----
+1. `profiles` — User profile and role information.
+2. `projects` — Project details and ownership.
+3. `project_members` — Project membership relationships.
+4. `tasks` — Task details, priorities, statuses, and due dates.
+5. `task_assignees` — Task-to-user assignments.
+6. `task_dependencies` — Relationships between dependent tasks.
+7. `task_history` — Task activity and change records.
+8. `comments` — Comments associated with tasks.
+9. `alert_dismissals` — Records of dismissed overdue alerts.
 
-## What we are assessing
+Supabase Row Level Security policies and SQL helper functions are used to control database access.
 
-A working application is table stakes. Almost every serious candidate will produce something that runs, has a login, and roughly does what was asked. That's the floor, not the differentiator.
+## Getting Started
 
-What actually separates submissions is the record of thinking behind the app: the decisions you made and why, the trade-offs you weighed, what you built first and what you deliberately left out, and whether you can explain any part of your own system when asked. We are hiring for judgement. The app is the evidence for that judgement, not the deliverable in itself.
+### Prerequisites
 
-We also read the code itself for structure and readability, which counts for a small share of the overall score.
+- Node.js
+- npm
+- A Supabase account
+- Git
 
-## Time budget
+### 1. Clone the Repository
 
-Budget about 12 hours total, spent roughly 2 hours a day across a week.
+```bash
+git clone https://github.com/Geetanshu29/project-task-tracker.git
+```
 
-This is not a race. We are not timing you against other candidates, and submitting early scores nothing extra. Twelve hours is a size guide so you know how much to attempt — pace yourself, stop when you're tired, and spend some of that time thinking and documenting, not only typing code.
+### 2. Navigate to the Frontend
 
-## Pick any stack you like
+```bash
+cd project-task-tracker/frontend
+```
 
-Use any language, any framework, any UI library, any ORM, and any database access approach you want. We have no house stack, and no stack scores better than another — this round is not a test of whether you know particular tools.
+### 3. Install Dependencies
 
-Use whatever you are fastest and most confident in. Time spent learning something new to impress us is time not spent on the ten goals above, and it will show.
+```bash
+npm install
+```
 
-## Using AI is allowed and encouraged
+### 4. Configure Environment Variables
 
-Use AI tools however you want — to scaffold code, debug a stuck problem, write tests, draft documentation, or anything else that helps you move faster. A few things to know about how we treat it:
+Create a `.env.local` file inside the `frontend` directory.
 
-- We do not penalise AI use, and we make no attempt to detect it.
-- We care about whether you understood, directed and verified the output — not about who or what produced the first draft of it.
-- `docs/ai-prompts.md` must contain the prompts you actually used, including the ones that produced bad output and what you changed afterwards. If you used no AI at all, say so here and describe how you worked instead — that is assessed the same way.
-- Submitting generated code you cannot explain is the single most common way candidates fail this round.
+Add the following variables:
 
-You are accountable for everything in your submission. If a reviewer points at a piece of code and asks why it's there, or why it works the way it does, "the AI wrote it" is not an answer.
+```env
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
+```
 
-## Use git properly
+Replace the placeholder values with your own Supabase project credentials.
 
-Publish to a public GitHub repository, and commit incrementally as the work actually happens — after each meaningful step, not in one pass at the end.
+Never commit actual credentials, passwords, or secret keys to GitHub.
 
-A repository whose entire history is a single "initial commit" containing a finished app scores zero on git history, and it colours how we read everything else in your submission, however good the app itself is. Your history is how we see the order you built in, where you got stuck, and how the design changed along the way. If it isn't there, we can't assess it, and we won't assume the best.
+### 5. Run the Development Server
 
-## What you must commit
+```bash
+npm run dev
+```
 
-Alongside your code, commit these five files under `docs/`. Your zip includes a stub for each with the questions it needs to answer — fill them in as you go, not from memory at the end.
+Open the following address in your browser:
 
-| File | What it must answer |
-|------|----------------------|
-| `docs/architecture.md` | What the moving pieces are, how they talk to each other, where each one runs, the request path for one representative user action end to end, and what you decided not to build. |
-| `docs/schema.md` | Every table's columns and types, which relationships are one-to-many versus many-to-many, which constraints live in the database versus the application, what you deliberately denormalised, and what would break first at 100x the data. |
-| `docs/plan.md` | How you split the work into sessions, what order you built in and why, what you estimated versus what it actually took, and what you cut when you ran short. |
-| `docs/decisions.md` | At least five real decisions — what you chose, what you rejected, and why — including at least one you later reversed. |
-| `docs/ai-prompts.md` | The prompts you actually used, in order, grouped by what you were trying to do, including at least one that produced something wrong and what you did about it. |
+```text
+http://localhost:3000
+```
 
-## Host it for free
+## Deployment
 
-Deploy the whole thing somewhere reachable by URL, using free tiers only.
+The application is deployed using Vercel.
 
-One combination that works, if you would rather not decide:
+- The GitHub repository is connected to Vercel.
+- The frontend root directory is configured as `frontend`.
+- Supabase environment variables are configured through Vercel project settings.
+- Production deployments are generated from the connected GitHub repository.
 
-- **Database** — a managed service such as Supabase.
-- **Server-side code** — Render.
-- **Browser-side code** — Vercel.
+## Project Structure
 
-Deploy in that order: create the database first, give the server its connection details as environment variables, then point the browser-side part at the server's public URL.
+```text
+project-task-tracker/
+│
+├── docs/
+│   ├── architecture.md
+│   ├── schema.md
+│   ├── plan.md
+│   ├── decisions.md
+│   └── ai-prompts.md
+│
+├── frontend/
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── login/
+│   │   │   ├── projects/
+│   │   │   ├── tasks/
+│   │   │   ├── board/
+│   │   │   ├── team/
+│   │   │   ├── reports/
+│   │   │   ├── alerts/
+│   │   │   └── settings/
+│   │   │
+│   │   ├── lib/
+│   │   │   └── supabase/
+│   │   │
+│   │   └── proxy.ts
+│   │
+│   ├── public/
+│   ├── package.json
+│   └── .env.local
+│
+├── SUBMISSION.md
+└── README.md
+```
 
-This is one option, not a requirement. Any free host is equally acceptable — everything on a single provider, one virtual machine, a container platform, a static host with serverless functions. The choice earns and loses nothing.
+## Documentation
 
-Requirements:
+Additional project documentation is available in the `docs/` directory:
 
-- A working live URL.
-- Seeded with enough demo data to show the system doing something, not an empty shell.
-- Demo credentials for every role recorded in `SUBMISSION.md`.
-- Connection strings, keys and passwords kept in environment variables, never in the repository.
-- Free tiers often sleep when idle and can take a minute or more to wake. Note it in `SUBMISSION.md` if yours does, so a slow first load is not read as a broken deployment.
-- If you cannot get it hosted, submit anyway and record in `SUBMISSION.md` what you tried and where it broke.
+- **Architecture:** Application architecture and request flow.
+- **Schema:** Database tables, relationships, and constraints.
+- **Plan:** Development approach and implementation plan.
+- **Decisions:** Technical decisions and trade-offs.
+- **AI Prompts:** AI-assisted development prompts and corrections.
 
-## How to submit
+## Future Improvements
 
-Send us:
+- Complete manager/member role-based authorization.
+- Strict server-side task lifecycle validation.
+- Advanced server-side search, filtering, sorting, and pagination.
+- Bulk task operations with individual result reporting.
+- Filtered CSV export.
+- Complete immutable activity history.
+- Enhanced dashboard analytics and overdue alert handling.
 
-- The URL of your public GitHub repository.
-- The URL of your live, deployed application.
-- Your completed `SUBMISSION.md`, committed to the repository.
+## Author
 
-That's the whole submission. Nothing else to prepare, no separate form.
-
-## What happens next
-
-If your submission clears the bar, we'll set up a short call. We will ask about specific decisions we can see in your repository and its history — why you modelled something a particular way, what a certain commit was fixing, what you'd change if you kept going.
-
-We're telling you this now because it should change how carefully you document as you go. Write `docs/decisions.md` for a version of yourself who has to explain it three weeks from now.
-
-## Scope
-
-The 10 goals stated in this brief are the cutoff. Meet all 10, solidly, and you have a complete submission.
-
-Stretch ideas are optional. They exist for candidates who finish the 10 with time left and want to keep building — they are never required, and they do not make up for a goal you didn't hit. Doing 8 goals well beats doing 10 goals badly. If time is short, finish fewer goals properly rather than leaving all ten half-done.
+Developed as part of the Project & Task Tracking Management System take-home assignment.
